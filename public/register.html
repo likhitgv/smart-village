@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Register · Smart Village</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-site-header></header>
+
+<main id="main">
+  <div class="container auth-wrap">
+    <div class="auth-card">
+      <h1 style="font-size:1.5rem">Create your account</h1>
+      <p class="muted" style="font-size:.92rem">
+        Registration takes a minute. You need it to file complaints and track their repair.
+      </p>
+
+      <form id="register-form" novalidate>
+        <div class="field">
+          <label for="name">Full name</label>
+          <input id="name" name="name" type="text" autocomplete="name" required placeholder="Sunita Devi">
+          <div class="field__error" data-error="name"></div>
+        </div>
+        <div class="field">
+          <label for="email">Email address</label>
+          <input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com">
+          <div class="field__error" data-error="email"></div>
+        </div>
+        <div class="field">
+          <label for="phone">Mobile number</label>
+          <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="98765 43210">
+          <div class="field__hint">Used only to contact you about your complaint.</div>
+          <div class="field__error" data-error="phone"></div>
+        </div>
+        <div class="field">
+          <label for="ward">Your ward</label>
+          <select id="ward" name="ward">
+            <option value="">Select your ward</option>
+            <option>Ward 1</option><option>Ward 2</option><option>Ward 3</option>
+            <option>Ward 4</option><option>Ward 5</option><option>Ward 6</option>
+          </select>
+          <div class="field__error" data-error="ward"></div>
+        </div>
+        <div class="field-grid">
+          <div class="field">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="new-password" required>
+            <div class="field__hint">At least 8 characters.</div>
+            <div class="field__error" data-error="password"></div>
+          </div>
+          <div class="field">
+            <label for="password_confirm">Confirm password</label>
+            <input id="password_confirm" name="password_confirm" type="password" autocomplete="new-password" required>
+            <div class="field__error" data-error="password_confirm"></div>
+          </div>
+        </div>
+        <button class="btn btn--primary btn--block" type="submit" id="submit-btn">Create account</button>
+        <p class="muted center" style="margin-top:1rem;font-size:.88rem">
+          Already registered? <a href="/login.html">Sign in</a>
+        </p>
+      </form>
+    </div>
+  </div>
+</main>
+
+<footer data-site-footer></footer>
+
+<script type="module">
+  import { api, initTheme, renderChrome, toast } from '/js/core.js';
+
+  initTheme();
+  renderChrome('register');
+
+  const form = document.getElementById('register-form');
+  const button = document.getElementById('submit-btn');
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    form.querySelectorAll('.field__error').forEach((el) => (el.textContent = ''));
+    button.disabled = true;
+    button.textContent = 'Creating account…';
+
+    const payload = {
+      name: document.getElementById('name').value.trim(),
+      email: document.getElementById('email').value.trim(),
+      phone: document.getElementById('phone').value.trim(),
+      ward: document.getElementById('ward').value,
+      password: document.getElementById('password').value,
+      password_confirm: document.getElementById('password_confirm').value,
+    };
+
+    try {
+      const data = await api('/api/register.php', { method: 'POST', body: payload });
+      toast(data.message);
+      window.location.href = '/report.html';
+    } catch (err) {
+      if (err.fields) {
+        Object.entries(err.fields).forEach(([key, message]) => {
+          const slot = form.querySelector(`[data-error="${key}"]`);
+          if (slot) slot.textContent = message;
+        });
+        const first = form.querySelector('[data-error]:not(:empty)');
+        first?.previousElementSibling?.focus();
+      }
+      toast(err.message, 'error');
+      button.disabled = false;
+      button.textContent = 'Create account';
+    }
+  });
+</script>
+</body>
+</html>

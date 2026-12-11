@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maintenance work · Smart Village</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-site-header></header>
+
+<main id="main">
+  <div class="container" style="padding-top:2rem;padding-bottom:3rem">
+    <div class="row row--between" style="align-items:flex-start">
+      <div>
+        <h1 style="margin-bottom:.25rem">My work</h1>
+        <p class="muted" style="margin:0">Complaints assigned to your team. Start the job, then close it with a photo of the finished work.</p>
+      </div>
+      <button class="btn btn--outline" id="refresh-btn" type="button">Refresh</button>
+    </div>
+
+    <div id="guard" style="margin-top:1.25rem"></div>
+
+    <div id="body" hidden>
+      <div class="grid cols-4" style="margin-top:1.5rem" id="stats"></div>
+      <div id="jobs" style="margin-top:1.5rem"></div>
+    </div>
+  </div>
+</main>
+
+<footer data-site-footer></footer>
+
+<script type="module">
+  import { api, esc, initTheme, renderChrome, toast, getSession, categoryLabel, statusBadge, priorityBadge, formatDate } from '/js/core.js';
+
+  initTheme();
+  renderChrome('team');
+
+  const bodyEl = document.getElementById('body');
+  const guardEl = document.getElementById('guard');
+  const jobsEl = document.getElementById('jobs');
+  let rows = [];
+
+  function jobCard(c) {
+    return `
+      <div class="card" style="margin-bottom:1rem">
+        <div class="row row--between" style="align-items:flex-start">
+          <div style="min-width:0">
+            <div class="row" style="gap:.5rem">
+              <strong>${esc(c.ticket_code)}</strong>
+              ${statusBadge(c.status)}
+              ${priorityBadge(c.priority)}
+            </div>
+            <h3 style="margin:.4rem 0 .2rem">${esc(c.title)}</h3>
+            <p class="muted" style="font-size:.86rem;margin:0">
+              ${esc(categoryLabel(c.category))} · ${esc(c.location_text)} · ${esc(c.ward)}
+            </p>
+            <p class="muted" style="font-size:.8rem;margin:.25rem 0 0">
+              Reported by ${esc(c.reporter || 'resident')} on ${esc(formatDate(c.created_at))}
+            </p>
+            ${c.admin_note ? `<div class="callout" style="margin-top:.6rem"><strong>Note from the panchayat:</strong> ${esc(c.admin_note)}</div>` : ''}
+          </div>
+          <div style="text-align:right;flex:none">
+            ${c.photo_path ? `<img class="photo-thumb" src="/${esc(c.photo_path)}" alt="Photo of the reported problem">` : ''}
+          </div>
+        </div>
+
+        ${c.status !== 'resolved' ? `
+          <div class="divider"></div>
+          <div class="row">
+            ${c.status === 'assigned' ? `<button class="btn btn--primary btn--sm" data-start="${c.id}">Start work</button>` : ''}
+            <button class="btn btn--outline btn--sm" data-resolve="${c.id}">Mark as resolved</button>
+          </div>` : `
+          <div class="divider"></div>
+          <div class="callout">
+            <strong>Closed ${esc(formatDate(c.resolved_at))}</strong>
+            ${c.resolution_note ? '<br>' + esc(c.resolution_note) : ''}
+          </div>`}
+      </div>`;
+  }
+
+  async function load() {
+    try {
+      const [list, stats, session] = await Promise.all([
+        api('/api/complaints.php'),
+        api('/api/stats.php'),
+        getSession(),
+      ]);
+
+      if (!session || (session.role !== 'team' && session.role !== 'panchayat')) {
+        guardEl.innerHTML = `<div class="card empty">
+          <strong>This page is for maintenance teams</strong>
+          Sign in with a team account to see the work assigned to your crew.
+          <div style="margin-top:1rem"><a class="btn btn--primary" href="/login.html">Sign in</a></div>
+        </div>`;
+        return;
+      }
+      guardEl.innerHTML = '';
+      bodyEl.hidden = false;
+
+      rows = list.complaints || [];
+      const open = rows.filter((c) => c.status !== 'resolved');
+      const done = rows.filter((c) => c.status === 'resolved');
+
+      document.getElementById('stats').innerHTML = `
+        <div class="stat"><div class="stat__label">Assigned to me</div><div class="stat__value">${rows.length}</div></div>
+        <div class="stat"><div class="stat__label">Open jobs</div><div class="stat__value">${open.length}</div></div>
+        <div class="stat"><div class="stat__label">Completed</div><div class="stat__value">${done.length}</div></div>
+        <div class="stat"><div class="stat__label">My team</div><div class="stat__value" style="font-size:1.1rem">${esc(session.team_name || '—')}</div></div>`;
+
+      const pending = rows.filter((c) => c.status !== 'resolved');
+      const closed = rows.filter((c) => c.status === 'resolved');
+      jobsEl.innerHTML = `
+        <h2 style="margin-bottom:.75rem">Open jobs (${pending.length})</h2>
+        ${pending.length ? pending.map(jobCard).join('') :
+          '<div class="card empty"><strong>Nothing assigned right now</strong>New work will appear here as soon as the panchayat assigns it.</div>'}
+        <h2 style="margin:2rem 0 .75rem">Completed (${closed.length})</h2>
+        ${closed.length ? closed.map(jobCard).join('') : '<div class="card empty"><strong>No completed jobs yet</strong>Jobs you close will be listed here.</div>'}`;
+
+      jobsEl.querySelectorAll('[data-start]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          btn.textContent = 'Starting…';
+          try {
+            const res = await api('/api/status.php', {
+              method: 'POST',
+              body: { complaint_id: Number(btn.dataset.start), status: 'in_progress', note: 'Work started on site.' },
+            });
+            toast(res.message);
+            load();
+          } catch (err) {
+            toast(err.message, 'error');
+            btn.disabled = false;
+            btn.textContent = 'Start work';
+          }
+        });
+      });
+
+      jobsEl.querySelectorAll('[data-resolve]').forEach((btn) => {
+        btn.addEventListener('click', () => openResolve(Number(btn.dataset.resolve)));
+      });
+    } catch (err) {
+      toast(err.message, 'error');
+      jobsEl.innerHTML = `<div class="card empty"><strong>Could not load your work</strong>${esc(err.message)}</div>`;
+    }
+  }
+
+  function openResolve(id) {
+    const complaint = rows.find((c) => c.id === id);
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(10,20,14,.55);display:grid;place-items:center;padding:1rem;z-index:80';
+    overlay.innerHTML = `
+      <div class="card" style="width:100%;max-width:460px">
+        <h2 style="font-size:1.2rem">Close ${esc(complaint.ticket_code)}</h2>
+        <p class="card__hint">${esc(complaint.title)}</p>
+        <div class="field">
+          <label for="res-note">What was done?</label>
+          <textarea id="res-note" style="min-height:90px" placeholder="Replaced the broken pipe joint and tested the line. Water is flowing again."></textarea>
+        </div>
+        <div class="field">
+          <label for="res-photo">Photo of the finished work</label>
+          <input type="file" id="res-photo" accept="image/jpeg,image/png,image/webp">
+          <div class="field__hint">Required. JPG, PNG or WEBP, up to 5 MB.</div>
+        </div>
+        <div class="row" style="justify-content:flex-end">
+          <button class="btn btn--ghost" data-cancel type="button">Cancel</button>
+          <button class="btn btn--primary" data-confirm type="button">Mark as resolved</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+
+    const close = () => overlay.remove();
+    overlay.querySelector('[data-cancel]').addEventListener('click', close);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+
+    overlay.querySelector('[data-confirm]').addEventListener('click', async (event) => {
+      const btn = event.currentTarget;
+      const note = overlay.querySelector('#res-note').value.trim();
+      const file = overlay.querySelector('#res-photo').files[0];
+
+      if (!note) { toast('Describe the work that was done.', 'error'); return; }
+      if (!file) { toast('Attach a photo of the completed work.', 'error'); return; }
+
+      const formData = new FormData();
+      formData.append('complaint_id', String(id));
+      formData.append('status', 'resolved');
+      formData.append('note', note);
+      formData.append('photo', file);
+
+      btn.disabled = true;
+      btn.textContent = 'Closing…';
+      try {
+        const res = await api('/api/status.php', { method: 'POST', formData });
+        toast(res.message);
+        close();
+        load();
+      } catch (err) {
+        toast(err.message, 'error');
+        btn.disabled = false;
+        btn.textContent = 'Mark as resolved';
+      }
+    });
+  }
+
+  document.getElementById('refresh-btn').addEventListener('click', () => {
+    load();
+    toast('Work list refreshed.', 'info');
+  });
+
+  load();
+</script>
+</body>
+</html>

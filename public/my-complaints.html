@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My complaints · Smart Village</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-site-header></header>
+
+<main id="main">
+  <div class="container" style="padding-top:2rem;padding-bottom:3rem">
+    <div class="row row--between" style="align-items:flex-start">
+      <div>
+        <h1 style="margin-bottom:.25rem">My complaints</h1>
+        <p class="muted" style="margin:0">Every problem you have reported, and where it stands today.</p>
+      </div>
+      <a class="btn btn--primary" href="/report.html">Report a problem</a>
+    </div>
+
+    <div id="notice" style="margin-top:1.25rem"></div>
+
+    <div class="grid cols-4" style="margin-top:1.5rem" id="summary"></div>
+
+    <div class="card" style="margin-top:1.5rem;padding:1rem">
+      <div class="filters">
+        <input type="search" id="q" placeholder="Search by ticket number or title" aria-label="Search complaints">
+        <select id="filter-status" aria-label="Filter by status">
+          <option value="all">All statuses</option>
+          <option value="submitted">Submitted</option>
+          <option value="assigned">Assigned</option>
+          <option value="in_progress">In progress</option>
+          <option value="resolved">Resolved</option>
+        </select>
+        <select id="filter-category" aria-label="Filter by category">
+          <option value="all">All problems</option>
+          <option value="roads">Damaged road</option>
+          <option value="water">Water</option>
+          <option value="drainage">Drainage</option>
+          <option value="garbage">Garbage</option>
+          <option value="streetlight">Streetlight</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="list" style="margin-top:1.25rem"></div>
+  </div>
+</main>
+
+<footer data-site-footer></footer>
+
+<script type="module">
+  import { api, esc, initTheme, renderChrome, toast, categoryLabel, statusBadge, priorityBadge, formatDate } from '/js/core.js';
+
+  initTheme();
+  renderChrome('mine');
+
+  const listEl = document.getElementById('list');
+  const summaryEl = document.getElementById('summary');
+  const noticeEl = document.getElementById('notice');
+  let all = [];
+
+  const newTicket = new URLSearchParams(location.search).get('new');
+  if (newTicket) {
+    noticeEl.innerHTML = `<div class="callout"><strong>Complaint ${esc(newTicket)} received.</strong>
+      The panchayat has been notified. You can follow its progress below.</div>`;
+    history.replaceState({}, '', location.pathname);
+  }
+
+  function card(c) {
+    return `
+      <div class="card" style="margin-bottom:1rem">
+        <div class="row row--between" style="align-items:flex-start">
+          <div style="min-width:0">
+            <div class="row" style="gap:.5rem">
+              <strong>${esc(c.ticket_code)}</strong>
+              ${statusBadge(c.status)}
+              ${priorityBadge(c.priority)}
+            </div>
+            <h3 style="margin:.4rem 0 .2rem">${esc(c.title)}</h3>
+            <p class="muted" style="font-size:.86rem;margin:0">
+              ${esc(categoryLabel(c.category))} · ${esc(c.location_text)} · ${esc(c.ward)}
+            </p>
+            <p class="muted" style="font-size:.8rem;margin:.25rem 0 0">
+              Reported ${esc(formatDate(c.created_at))}
+              ${c.team_name ? ' · Assigned to ' + esc(c.team_name) : ''}
+            </p>
+          </div>
+          <div style="text-align:right;flex:none">
+            ${c.photo_path ? `<img class="photo-thumb" src="/${esc(c.photo_path)}" alt="Photo of the reported problem">` : ''}
+            <div style="margin-top:.5rem">
+              <a class="btn btn--outline btn--sm" href="/complaint.html?id=${c.id}">Track ticket</a>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function render() {
+    const q = document.getElementById('q').value.trim().toLowerCase();
+    const status = document.getElementById('filter-status').value;
+    const category = document.getElementById('filter-category').value;
+
+    const rows = all.filter((c) => {
+      if (status !== 'all' && c.status !== status) return false;
+      if (category !== 'all' && c.category !== category) return false;
+      if (!q) return true;
+      return (c.title + ' ' + c.ticket_code + ' ' + c.location_text).toLowerCase().includes(q);
+    });
+
+    if (!rows.length) {
+      listEl.innerHTML = `<div class="card empty">
+        <strong>${all.length ? 'No complaints match these filters' : 'You have not reported a problem yet'}</strong>
+        ${all.length
+          ? 'Try clearing the search or choosing a different status.'
+          : 'When you see a broken road, leak or streetlight, report it here and track the repair.'}
+        <div style="margin-top:1rem"><a class="btn btn--primary" href="/report.html">Report a problem</a></div>
+      </div>`;
+      return;
+    }
+
+    listEl.innerHTML = rows.map(card).join('');
+  }
+
+  async function load() {
+    listEl.innerHTML = '<div class="card"><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:35%;margin-top:.6rem"></div></div>';
+    try {
+      const data = await api('/api/complaints.php');
+      all = data.complaints || [];
+      const counts = { submitted: 0, assigned: 0, in_progress: 0, resolved: 0 };
+      all.forEach((c) => { if (counts[c.status] !== undefined) counts[c.status] += 1; });
+      summaryEl.innerHTML = `
+        <div class="stat"><div class="stat__label">Total reported</div><div class="stat__value">${all.length}</div></div>
+        <div class="stat"><div class="stat__label">Awaiting assignment</div><div class="stat__value">${counts.submitted}</div></div>
+        <div class="stat"><div class="stat__label">Work in progress</div><div class="stat__value">${counts.assigned + counts.in_progress}</div></div>
+        <div class="stat"><div class="stat__label">Resolved</div><div class="stat__value">${counts.resolved}</div></div>`;
+      render();
+    } catch (err) {
+      listEl.innerHTML = `<div class="card empty"><strong>Could not load your complaints</strong>${esc(err.message)}</div>`;
+      toast(err.message, 'error');
+    }
+  }
+
+  ['q', 'filter-status', 'filter-category'].forEach((id) => {
+    document.getElementById(id).addEventListener('input', render);
+    document.getElementById(id).addEventListener('change', render);
+  });
+
+  load();
+</script>
+</body>
+</html>

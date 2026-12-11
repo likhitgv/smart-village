@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · Smart Village</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-site-header></header>
+
+<main id="main">
+  <div class="container auth-wrap">
+    <div class="auth-card">
+      <h1 style="font-size:1.5rem">Sign in</h1>
+      <p class="muted" style="font-size:.92rem">
+        Villagers, panchayat staff and maintenance crews all sign in here.
+      </p>
+
+      <form id="login-form" novalidate>
+        <div class="field">
+          <label for="email">Email address</label>
+          <input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com">
+          <div class="field__error" data-error="email"></div>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <div class="field__error" data-error="password"></div>
+        </div>
+        <button class="btn btn--primary btn--block" type="submit" id="submit-btn">Sign in</button>
+        <p class="muted center" style="margin-top:1rem;font-size:.88rem">
+          New to Smart Village? <a href="/register.html">Create an account</a>
+        </p>
+      </form>
+
+      <div class="divider"></div>
+      <div class="demo-accounts">
+        <strong>Demo accounts</strong> — password <code>village@123</code><br>
+        Villager · <code>villager@example.com</code><br>
+        Panchayat · <code>panchayat@example.com</code><br>
+        Maintenance team · <code>team@example.com</code>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer data-site-footer></footer>
+
+<script type="module">
+  import { api, esc, initTheme, renderChrome, toast } from '/js/core.js';
+
+  initTheme();
+  renderChrome('login');
+
+  const form = document.getElementById('login-form');
+  const button = document.getElementById('submit-btn');
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    form.querySelectorAll('.field__error').forEach((el) => (el.textContent = ''));
+    button.disabled = true;
+    button.textContent = 'Signing in…';
+
+    try {
+      const data = await api('/api/login.php', {
+        method: 'POST',
+        body: {
+          email: document.getElementById('email').value.trim(),
+          password: document.getElementById('password').value,
+        },
+      });
+      toast(data.message || 'Signed in.');
+      const role = data.user.role;
+      window.location.href = role === 'panchayat' ? '/admin.html' : role === 'team' ? '/team.html' : '/my-complaints.html';
+    } catch (err) {
+      const field = err.fields?.email ? 'email' : 'password';
+      form.querySelector(`[data-error="${field}"]`).textContent = err.message;
+      toast(err.message, 'error');
+      button.disabled = false;
+      button.textContent = 'Sign in';
+    }
+  });
+</script>
+</body>
+</html>

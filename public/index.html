@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Village — Digital Maintenance and Management System</title>
+<meta name="description" content="Report damaged roads, water leakage, drainage, garbage and streetlight problems in your village, track the repair, and let the panchayat manage maintenance from one dashboard.">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><text y='19' font-size='19'>🏘️</text></svg>">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-site-header></header>
+
+<main id="main">
+  <section class="hero">
+    <div class="container hero__inner">
+      <div>
+        <span class="eyebrow">🌿 Built with the village, for the village</span>
+        <h1>Report a broken road, leak or streetlight — and watch it get fixed.</h1>
+        <p class="lead">
+          Smart Village turns the panchayat's maintenance desk into a single digital
+          system: residents file complaints with a photograph, the panchayat assigns
+          them to maintenance crews, and everyone can see the repair status.
+        </p>
+        <div class="row" style="margin-top:1.25rem">
+          <a class="btn btn--primary btn--lg" href="/report.html">Report a problem</a>
+          <a class="btn btn--outline btn--lg" href="/register.html">Create an account</a>
+        </div>
+        <div class="row" style="margin-top:2rem;gap:2rem" id="hero-stats"></div>
+      </div>
+
+      <div class="demo-panel">
+        <div class="demo-panel__head">
+          <div>
+            <strong>Latest complaints</strong>
+            <div class="demo-list__meta">Live from the village register</div>
+          </div>
+          <span class="badge badge--submitted">Updated now</span>
+        </div>
+        <ul class="demo-list" id="hero-list">
+          <li><div class="skeleton" style="width:80%"></div><div class="skeleton" style="width:45%;margin-top:.5rem"></div></li>
+          <li><div class="skeleton" style="width:70%"></div><div class="skeleton" style="width:55%;margin-top:.5rem"></div></li>
+          <li><div class="skeleton" style="width:85%"></div><div class="skeleton" style="width:40%;margin-top:.5rem"></div></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <h2>What villagers can report</h2>
+      <p class="muted" style="max-width:60ch">
+        Every complaint carries a photograph, a location and a ticket number, so the
+        complaint never gets lost between the ward office and the work site.
+      </p>
+      <div class="grid cols-3" style="margin-top:2rem" id="problem-types"></div>
+    </div>
+  </section>
+
+  <section class="section section--alt">
+    <div class="container">
+      <h2>How it works</h2>
+      <p class="muted" style="max-width:60ch">Four steps from the moment a villager spots a problem to the council closing the books.</p>
+      <div class="steps" style="margin-top:2rem">
+        <div class="step">
+          <div class="step__num">1</div>
+          <h3>Villager reports</h3>
+          <p>Registers once, then submits the problem with a photo, landmark and ward. A ticket number comes back immediately.</p>
+        </div>
+        <div class="step">
+          <div class="step__num">2</div>
+          <h3>Panchayat triages</h3>
+          <p>The council dashboard shows every open complaint with ward, age and priority, and assigns it to the right crew.</p>
+        </div>
+        <div class="step">
+          <div class="step__num">3</div>
+          <h3>Crew repairs on site</h3>
+          <p>The maintenance team marks work in progress and, when done, uploads a photo of the finished work with a short note.</p>
+        </div>
+        <div class="step">
+          <div class="step__num">4</div>
+          <h3>Resident tracks &amp; rates</h3>
+          <p>The villager follows the ticket timeline, gets notified on closure and rates how the work was done.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="grid cols-2" style="align-items:center;gap:2.5rem">
+        <div>
+          <span class="eyebrow">For the Gram Panchayat</span>
+          <h2>One dashboard for the whole village</h2>
+          <p class="muted">
+            Ward-wise backlog, resolution time, work completed by each crew and the
+            share of complaints closed within the service deadline — the figures the
+            council needs at every meeting, without compiling registers by hand.
+          </p>
+          <ul class="checklist">
+            <li>Ward and category filters across every complaint</li>
+            <li>Assignment to maintenance teams with priority levels</li>
+            <li>Before-and-after photographs for every repair</li>
+            <li>Service-deadline tracking and resident satisfaction ratings</li>
+          </ul>
+          <div class="row" style="margin-top:1.25rem">
+            <a class="btn btn--primary" href="/admin.html">Open the panchayat dashboard</a>
+            <a class="btn btn--outline" href="/visit.html">See our field visit</a>
+          </div>
+        </div>
+        <div class="card">
+          <div class="row row--between" style="margin-bottom:1rem">
+            <strong>Complaints by month</strong>
+            <span class="legend">
+              <span><i></i>Opened</span>
+              <span><i class="muted"></i>Resolved</span>
+            </span>
+          </div>
+          <div class="bars" id="home-chart"><span class="muted">Loading chart…</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section--alt">
+    <div class="container">
+      <h2>Built for the people who live there</h2>
+      <div class="grid cols-3" style="margin-top:1.5rem">
+        <div class="card card--flat">
+          <div class="icon-badge">📱</div>
+          <h3>Works on any phone</h3>
+          <p class="muted" style="font-size:.9rem">
+            No app install. The complaint form works in the browser, and ward kiosks
+            let villagers without a smartphone file a complaint with the panchayat staff.
+          </p>
+        </div>
+        <div class="card card--flat">
+          <div class="icon-badge">🗣️</div>
+          <h3>Digital awareness, not jargon</h3>
+          <p class="muted" style="font-size:.9rem">
+            Field sessions in the village teach residents to file and track complaints
+            themselves, in their own language, with the panchayat's help.
+          </p>
+        </div>
+        <div class="card card--flat">
+          <div class="icon-badge">📊</div>
+          <h3>Evidence, not opinions</h3>
+          <p class="muted" style="font-size:.9rem">
+            Every repair carries before-and-after photographs, so spending and service
+            quality can be reviewed with the community instead of argued about.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="card" style="background:var(--primary-soft);border-color:color-mix(in srgb,var(--primary) 25%,transparent)">
+        <div class="row row--between">
+          <div>
+            <h2 style="margin-bottom:.25rem">Try the system with the demo accounts</h2>
+            <p class="muted" style="max-width:56ch;margin:0">
+              Three roles, one system. Sign in as a villager to report and track, as the
+              panchayat to assign work, or as a crew to update and close jobs.
+            </p>
+          </div>
+          <a class="btn btn--primary btn--lg" href="/login.html">Sign in</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer data-site-footer></footer>
+
+<script type="module">
+  import { api, esc, initTheme, renderChrome, categoryLabel, priorityDot, statusBadge, mergeMonthly } from '/js/core.js';
+
+  initTheme();
+  renderChrome('home');
+
+  const types = [
+    { key: 'roads', icon: '🛣️', text: 'Potholes, damaged roads and street surfaces' },
+    { key: 'water', icon: '💧', text: 'Leaking pipes, dry taps and broken handpumps' },
+    { key: 'drainage', icon: '🌧️', text: 'Blocked drains, waterlogging and overflowing nallas' },
+    { key: 'garbage', icon: '🗑️', text: 'Missed collection and unmanaged dumping' },
+    { key: 'streetlight', icon: '💡', text: 'Dead streetlights and damaged poles' },
+    { key: 'other', icon: '📌', text: 'Anything else the panchayat should look at' },
+  ];
+
+  document.getElementById('problem-types').innerHTML = types.map((t) => `
+    <div class="card card--flat">
+      <div class="icon-badge">${t.icon}</div>
+      <h3>${esc(t.label || categoryLabel(t.key))}</h3>
+      <p class="muted" style="font-size:.9rem;margin:0">${esc(t.text)}</p>
+    </div>`).join('');
+
+  async function load() {
+    try {
+      const [stats, list] = await Promise.all([api('/api/stats.php'), api('/api/complaints.php')]);
+
+      const s = stats.stats;
+      document.getElementById('hero-stats').innerHTML = `
+        <div><div class="stat__value">${s.total}</div><div class="stat__label">complaints registered</div></div>
+        <div><div class="stat__value">${s.resolved}</div><div class="stat__label">problems resolved</div></div>
+        <div><div class="stat__value">${s.avg_hours}h</div><div class="stat__label">average repair time</div></div>
+        <div><div class="stat__value">${s.avg_rating || '—'}</div><div class="stat__label">resident rating</div></div>`;
+
+      const rows = (list.complaints || []).slice(0, 5);
+      document.getElementById('hero-list').innerHTML = rows.length
+        ? rows.map((c) => `
+          <li>
+            ${priorityDot(c.priority)}
+            <div class="demo-list__body">
+              <div class="demo-list__title">${esc(c.title)}</div>
+              <div class="demo-list__meta">${esc(c.ticket_code)} · ${esc(c.ward)} · ${esc(categoryLabel(c.category))}</div>
+            </div>
+            ${statusBadge(c.status)}
+          </li>`).join('')
+        : '<li><div class="demo-list__meta">No complaints yet — be the first to report one.</div></li>';
+
+      const months = mergeMonthly(stats, 6);
+      const max = Math.max(1, ...months.map((m) => Math.max(m.opened, m.resolved)));
+      document.getElementById('home-chart').innerHTML = months.length
+        ? months.map((m) => {
+            const opened = m.opened;
+            const res = m.resolved;
+            const label = new Date(m.month + '-01').toLocaleDateString('en-IN', { month: 'short' });
+            return `<div class="bars__col">
+              <div class="bars__value">${opened}</div>
+              <div class="bars__bar" style="height:${(opened / max) * 70}%"></div>
+              <div class="bars__bar bars__bar--muted" style="height:${(res / max) * 70}%"></div>
+              <div class="bars__label">${esc(label)}</div>
+            </div>`;
+          }).join('')
+        : '<span class="muted">Not enough data yet.</span>';
+    } catch (err) {
+      document.getElementById('hero-list').innerHTML = '<li><div class="demo-list__meta">Could not load the complaint register.</div></li>';
+    }
+  }
+
+  load();
+</script>
+</body>
+</html>

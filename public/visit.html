@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field visit &amp; digital awareness · Smart Village</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-site-header></header>
+
+<main id="main">
+  <div class="container" style="padding-top:2rem;padding-bottom:3rem">
+    <span class="eyebrow">Beyond the code</span>
+    <h1>Field visit, demonstration and digital awareness</h1>
+    <p class="muted" style="max-width:70ch">
+      The system only helps if the village uses it. We visit the selected village,
+      sit with the residents, demonstrate the website on their phones and at the
+      ward kiosk, and collect feedback that shapes the next version.
+    </p>
+
+    <div class="grid cols-3" style="margin-top:2rem">
+      <div class="card card--flat">
+        <div class="icon-badge">🎯</div>
+        <h3>1 · Understand the problem</h3>
+        <p class="muted" style="font-size:.9rem">
+          Interviews with residents, the sarpanch and the maintenance crew to find
+          how complaints are handled today — registers, phone calls, WhatsApp groups —
+          and where they get lost.
+        </p>
+      </div>
+      <div class="card card--flat">
+        <div class="icon-badge">📱</div>
+        <h3>2 · Demonstrate the system</h3>
+        <p class="muted" style="font-size:.9rem">
+          A live walkthrough on a mobile phone: registering, submitting a complaint
+          with a photograph, tracking it, and the panchayat assigning the work.
+        </p>
+      </div>
+      <div class="card card--flat">
+        <div class="icon-badge">🗣️</div>
+        <h3>3 · Create awareness</h3>
+        <p class="muted" style="font-size:.9rem">
+          A short session at the ward kiosk and the panchayat office: how to report,
+          how to get the ticket number, and how to follow the repair.
+        </p>
+      </div>
+    </div>
+
+    <div class="grid cols-2" style="margin-top:2rem;align-items:start">
+      <div class="card">
+        <div class="card__title">What we are testing in the village</div>
+        <ul class="checklist">
+          <li>Can a resident file a complaint in under a minute on a low-end phone?</li>
+          <li>Does a photograph change how quickly the crew understands the problem?</li>
+          <li>Is the ticket status visible enough that residents stop calling the office?</li>
+          <li>Does the panchayat dashboard hold up for a monthly review meeting?</li>
+          <li>What still needs to work in a patchy-network area?</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card__title">Session plan</div>
+        <div class="stack" style="gap:.75rem;margin-top:.5rem">
+          <div class="row row--between"><strong>Ward meeting &amp; interviews</strong><span class="badge">Day 1</span></div>
+          <div class="row row--between"><strong>Kiosk installation &amp; training</strong><span class="badge">Day 1</span></div>
+          <div class="row row--between"><strong>Live complaint walkthrough</strong><span class="badge">Day 2</span></div>
+          <div class="row row--between"><strong>Repair completion &amp; photo upload</strong><span class="badge">Day 2</span></div>
+          <div class="row row--between"><strong>Feedback session &amp; report</strong><span class="badge">Day 3</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:2rem">
+      <div class="card__title">Share what you think</div>
+      <p class="card__hint">
+        Residents can leave feedback here after the demonstration session. Every
+        response is recorded with the source and shown to the panchayat.
+      </p>
+      <form id="feedback-form" novalidate>
+        <div class="field-grid">
+          <div class="field">
+            <label for="fb-name">Your name (optional)</label>
+            <input id="fb-name" type="text" placeholder="Sunita Devi">
+          </div>
+          <div class="field">
+            <label for="fb-ward">Your ward</label>
+            <select id="fb-ward">
+              <option value="">Select ward</option>
+              <option>Ward 1</option><option>Ward 2</option><option>Ward 3</option>
+              <option>Ward 4</option><option>Ward 5</option><option>Ward 6</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <span class="field__label">How useful was the demonstration?</span>
+          <div class="stars" id="fb-stars" role="group" aria-label="Rating out of 5"></div>
+          <div class="field__error" data-error="rating"></div>
+        </div>
+        <div class="field">
+          <label for="fb-comment">Your comments</label>
+          <textarea id="fb-comment" placeholder="What worked well, and what should we change?"></textarea>
+        </div>
+        <button class="btn btn--primary" type="submit" id="fb-submit">Send feedback</button>
+      </form>
+    </div>
+
+    <div class="card" style="margin-top:1.5rem">
+      <div class="card__title">Feedback collected so far</div>
+      <p class="card__hint" id="fb-summary">Loading…</p>
+    </div>
+  </div>
+</main>
+
+<footer data-site-footer></footer>
+
+<script type="module">
+  import { api, esc, initTheme, renderChrome, toast } from '/js/core.js';
+
+  initTheme();
+  renderChrome('visit');
+
+  const stars = document.getElementById('fb-stars');
+  stars.innerHTML = [1, 2, 3, 4, 5]
+    .map((n) => `<button type="button" data-rating="${n}" aria-label="${n} stars">★</button>`)
+    .join('');
+  let rating = 0;
+  stars.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-rating]');
+    if (!btn) return;
+    rating = Number(btn.dataset.rating);
+    stars.querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', Number(b.dataset.rating) <= rating));
+  });
+
+  document.getElementById('feedback-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const btn = document.getElementById('fb-submit');
+    if (!rating) {
+      document.querySelector('[data-error="rating"]').textContent = 'Choose a rating.';
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Sending…';
+    try {
+      const res = await api('/api/feedback.php', {
+        method: 'POST',
+        body: {
+          rating,
+          comment: document.getElementById('fb-comment').value.trim(),
+          source: 'field_visit',
+        },
+      });
+      toast(res.message);
+      document.getElementById('feedback-form').reset();
+      stars.querySelectorAll('button').forEach((b) => b.classList.remove('is-on'));
+      rating = 0;
+      loadSummary();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Send feedback';
+    }
+  });
+
+  async function loadSummary() {
+    try {
+      const stats = await api('/api/stats.php');
+      document.getElementById('fb-summary').textContent =
+        `${stats.stats.feedback_count} responses collected · average rating ${stats.stats.avg_rating || '—'} out of 5.`;
+    } catch {
+      document.getElementById('fb-summary').textContent = 'Feedback summary is unavailable right now.';
+    }
+  }
+
+  loadSummary();
+</script>
+</body>
+</html>

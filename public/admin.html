@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panchayat dashboard · Smart Village</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header data-site-header></header>
+
+<main id="main">
+  <div class="container" style="padding-top:2rem;padding-bottom:3rem">
+    <div class="row row--between" style="align-items:flex-start">
+      <div>
+        <h1 style="margin-bottom:.25rem">Panchayat dashboard</h1>
+        <p class="muted" style="margin:0">Every complaint in the village, what it is costing in time, and which crew is handling it.</p>
+      </div>
+      <button class="btn btn--outline" id="refresh-btn" type="button">Refresh</button>
+    </div>
+
+    <div id="guard" style="margin-top:1.25rem"></div>
+
+    <div id="body" hidden>
+      <div class="grid cols-4" style="margin-top:1.5rem" id="stats"></div>
+
+      <div class="grid cols-2" style="margin-top:1.5rem;align-items:start">
+        <div class="card">
+          <div class="row row--between" style="margin-bottom:1rem">
+            <strong>Opened vs resolved</strong>
+            <span class="legend"><span><i></i>Opened</span><span><i class="muted"></i>Resolved</span></span>
+          </div>
+          <div class="bars" id="chart"></div>
+        </div>
+        <div class="card">
+          <strong>Complaints by category</strong>
+          <div id="by-category" style="margin-top:1rem"></div>
+        </div>
+      </div>
+
+      <div class="grid cols-2" style="margin-top:1.5rem;align-items:start">
+        <div class="card">
+          <strong>Complaints by ward</strong>
+          <div id="by-ward" style="margin-top:1rem"></div>
+        </div>
+        <div class="card">
+          <strong>Maintenance teams</strong>
+          <div id="teams" style="margin-top:1rem"></div>
+        </div>
+      </div>
+
+      <h2 style="margin-top:2.5rem">Complaint register</h2>
+      <div class="card" style="padding:1rem">
+        <div class="filters">
+          <input type="search" id="q" placeholder="Search ticket number, title or location" aria-label="Search complaints">
+          <select id="filter-status" aria-label="Filter by status">
+            <option value="all">All statuses</option>
+            <option value="submitted">Submitted</option>
+            <option value="assigned">Assigned</option>
+            <option value="in_progress">In progress</option>
+            <option value="resolved">Resolved</option>
+            <option value="rejected">Not valid</option>
+          </select>
+          <select id="filter-category" aria-label="Filter by category">
+            <option value="all">All problems</option>
+            <option value="roads">Damaged road</option>
+            <option value="water">Water</option>
+            <option value="drainage">Drainage</option>
+            <option value="garbage">Garbage</option>
+            <option value="streetlight">Streetlight</option>
+            <option value="other">Other</option>
+          </select>
+          <select id="filter-ward" aria-label="Filter by ward">
+            <option value="all">All wards</option>
+            <option>Ward 1</option><option>Ward 2</option><option>Ward 3</option>
+            <option>Ward 4</option><option>Ward 5</option><option>Ward 6</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="register" style="margin-top:1rem"></div>
+    </div>
+  </div>
+</main>
+
+<footer data-site-footer></footer>
+
+<script type="module">
+  import { api, esc, initTheme, renderChrome, toast, getSession, categoryLabel, statusBadge, priorityBadge, formatDate, mergeMonthly } from '/js/core.js';
+
+  initTheme();
+  renderChrome('admin');
+
+  const bodyEl = document.getElementById('body');
+  const guardEl = document.getElementById('guard');
+  const registerEl = document.getElementById('register');
+  let rows = [];
+  let teams = [];
+
+  async function load() {
+    try {
+      const [list, stats, session] = await Promise.all([
+        api('/api/complaints.php'),
+        api('/api/stats.php'),
+        getSession(),
+      ]);
+
+      if (!session || session.role !== 'panchayat') {
+        guardEl.innerHTML = `<div class="card empty">
+          <strong>This page is for panchayat staff</strong>
+          Sign in with the panchayat account to assign work and follow the village register.
+          <div style="margin-top:1rem"><a class="btn btn--primary" href="/login.html">Sign in</a></div>
+        </div>`;
+        return;
+      }
+      guardEl.innerHTML = '';
+      bodyEl.hidden = false;
+
+      rows = list.complaints || [];
+      teams = stats.teams || [];
+
+      const s = stats.stats;
+      document.getElementById('stats').innerHTML = `
+        <div class="stat"><div class="stat__label">Open complaints</div><div class="stat__value">${s.open_total}</div><div class="stat__hint">${s.submitted} awaiting assignment</div></div>
+        <div class="stat"><div class="stat__label">Resolved</div><div class="stat__value">${s.resolved}</div><div class="stat__hint">${s.resolution_rate}% of all complaints</div></div>
+        <div class="stat"><div class="stat__label">Average repair time</div><div class="stat__value">${s.avg_hours}h</div><div class="stat__hint">${s.sla_met} within deadline, ${s.sla_breached} late</div></div>
+        <div class="stat"><div class="stat__label">Resident rating</div><div class="stat__value">${s.avg_rating || '—'}</div><div class="stat__hint">from ${s.feedback_count} ratings</div></div>`;
+
+      const months = mergeMonthly(stats, 6);
+      const max = Math.max(1, ...months.map((m) => Math.max(m.opened, m.resolved)));
+      document.getElementById('chart').innerHTML = months.length ? months.map((m) => {
+        const opened = m.opened;
+        const res = m.resolved;
+        const label = new Date(m.month + '-01').toLocaleDateString('en-IN', { month: 'short' });
+        return `<div class="bars__col">
+          <div class="bars__value">${opened}</div>
+          <div class="bars__bar" style="height:${(opened / max) * 70}%"></div>
+          <div class="bars__bar bars__bar--muted" style="height:${(res / max) * 70}%"></div>
+          <div class="bars__label">${esc(label)}</div>
+        </div>`;
+      }).join('') : '<span class="muted">Not enough data yet.</span>';
+
+      const catMax = Math.max(1, ...(stats.by_category || []).map((c) => c.count));
+      document.getElementById('by-category').innerHTML = (stats.by_category || []).map((c) => `
+        <div style="margin-bottom:.7rem">
+          <div class="row row--between" style="font-size:.86rem">
+            <span>${esc(categoryLabel(c.category))}</span><strong>${c.count}</strong>
+          </div>
+          <div style="height:8px;border-radius:99px;background:var(--surface-2);margin-top:.25rem">
+            <div style="height:100%;width:${(c.count / catMax) * 100}%;border-radius:99px;background:var(--primary)"></div>
+          </div>
+        </div>`).join('') || '<span class="muted">No complaints yet.</span>';
+
+      const wardMax = Math.max(1, ...(stats.by_ward || []).map((w) => w.count));
+      document.getElementById('by-ward').innerHTML = (stats.by_ward || []).map((w) => `
+        <div style="margin-bottom:.7rem">
+          <div class="row row--between" style="font-size:.86rem">
+            <span>${esc(w.ward)}</span><strong>${w.count}</strong>
+          </div>
+          <div style="height:8px;border-radius:99px;background:var(--surface-2);margin-top:.25rem">
+            <div style="height:100%;width:${(w.count / wardMax) * 100}%;border-radius:99px;background:var(--info)"></div>
+          </div>
+        </div>`).join('') || '<span class="muted">No complaints yet.</span>';
+
+      document.getElementById('teams').innerHTML = teams.map((t) => `
+        <div class="row row--between" style="padding:.6rem 0;border-bottom:1px solid var(--border)">
+          <div>
+            <div style="font-weight:600">${esc(t.name)}</div>
+            <div class="muted" style="font-size:.8rem">${esc(t.speciality)} · ${esc(t.lead_name)}</div>
+          </div>
+          <div style="text-align:right">
+            <div class="mono" style="font-weight:700">${t.resolved}/${t.assigned}</div>
+            <div class="muted" style="font-size:.75rem">resolved</div>
+          </div>
+        </div>`).join('') || '<span class="muted">No teams registered.</span>';
+
+      renderRegister();
+    } catch (err) {
+      toast(err.message, 'error');
+      registerEl.innerHTML = `<div class="card empty"><strong>Could not load the register</strong>${esc(err.message)}</div>`;
+    }
+  }
+
+  function renderRegister() {
+    const q = document.getElementById('q').value.trim().toLowerCase();
+    const status = document.getElementById('filter-status').value;
+    const category = document.getElementById('filter-category').value;
+    const ward = document.getElementById('filter-ward').value;
+
+    const filtered = rows.filter((c) => {
+      if (status !== 'all' && c.status !== status) return false;
+      if (category !== 'all' && c.category !== category) return false;
+      if (ward !== 'all' && c.ward !== ward) return false;
+      if (!q) return true;
+      return (c.ticket_code + ' ' + c.title + ' ' + c.location_text + ' ' + (c.reporter || '')).toLowerCase().includes(q);
+    });
+
+    if (!filtered.length) {
+      registerEl.innerHTML = `<div class="card empty">
+        <strong>${rows.length ? 'No complaints match these filters' : 'No complaints registered yet'}</strong>
+        ${rows.length ? 'Clear the filters to see the full register.' : 'Complaints submitted by villagers will appear here.'}
+      </div>`;
+      return;
+    }
+
+    registerEl.innerHTML = `<div class="table-wrap"><table>
+      <thead><tr>
+        <th>Ticket</th><th>Problem</th><th>Ward</th><th>Reported by</th>
+        <th>Priority</th><th>Status</th><th>Assigned team</th><th>Action</th>
+      </tr></thead>
+      <tbody>
+        ${filtered.map((c) => `
+          <tr>
+            <td><strong>${esc(c.ticket_code)}</strong><div class="muted" style="font-size:.76rem">${esc(formatDate(c.created_at))}</div></td>
+            <td>
+              <div style="font-weight:600">${esc(c.title)}</div>
+              <div class="muted" style="font-size:.78rem">${esc(categoryLabel(c.category))} · ${esc(c.location_text)}</div>
+              ${c.photo_path ? `<a href="/${esc(c.photo_path)}" target="_blank" rel="noopener" style="font-size:.78rem">View photo</a>` : ''}
+            </td>
+            <td>${esc(c.ward)}</td>
+            <td>${esc(c.reporter || '—')}</td>
+            <td>${priorityBadge(c.priority)}</td>
+            <td>${statusBadge(c.status)}</td>
+            <td>${c.team_name ? esc(c.team_name) : '<span class="muted">—</span>'}</td>
+            <td>
+              ${c.status === 'resolved'
+                ? '<span class="muted">Closed</span>'
+                : `<button class="btn btn--outline btn--sm" data-assign="${c.id}">Assign</button>`}
+            </td>
+          </tr>`).join('')}
+      </tbody>
+    </table></div>`;
+
+    registerEl.querySelectorAll('[data-assign]').forEach((btn) => {
+      btn.addEventListener('click', () => openAssign(Number(btn.dataset.assign)));
+    });
+  }
+
+  function openAssign(id) {
+    const complaint = rows.find((c) => c.id === id);
+    const options = teams.map((t) => `<option value="${t.id}">${esc(t.name)} — ${esc(t.speciality)}</option>`).join('');
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(10,20,14,.55);display:grid;place-items:center;padding:1rem;z-index:80';
+    overlay.innerHTML = `
+      <div class="card" style="width:100%;max-width:460px">
+        <h2 style="font-size:1.2rem">Assign ${esc(complaint.ticket_code)}</h2>
+        <p class="card__hint">${esc(complaint.title)} — ${esc(complaint.ward)}</p>
+        <div class="field">
+          <label for="assign-team">Maintenance team</label>
+          <select id="assign-team"><option value="">Select team</option>${options}</select>
+        </div>
+        <div class="field">
+          <label for="assign-priority">Priority</label>
+          <select id="assign-priority">
+            <option value="low">Low</option><option value="medium" selected>Medium</option>
+            <option value="high">High</option><option value="critical">Critical</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="assign-note">Note to the team (optional)</label>
+          <textarea id="assign-note" style="min-height:80px" placeholder="Please carry a 2-inch pipe coupler; the leak is at the joint near the field."></textarea>
+        </div>
+        <div class="row" style="justify-content:flex-end">
+          <button class="btn btn--ghost" data-cancel type="button">Cancel</button>
+          <button class="btn btn--primary" data-confirm type="button">Assign complaint</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+
+    const close = () => overlay.remove();
+    overlay.querySelector('[data-cancel]').addEventListener('click', close);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+
+    overlay.querySelector('[data-confirm]').addEventListener('click', async (event) => {
+      const btn = event.currentTarget;
+      const teamId = overlay.querySelector('#assign-team').value;
+      if (!teamId) {
+        toast('Select a maintenance team.', 'error');
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Assigning…';
+      try {
+        const res = await api('/api/assign.php', {
+          method: 'POST',
+          body: {
+            complaint_id: id,
+            team_id: Number(teamId),
+            priority: overlay.querySelector('#assign-priority').value,
+            note: overlay.querySelector('#assign-note').value.trim(),
+          },
+        });
+        toast(res.message);
+        close();
+        load();
+      } catch (err) {
+        toast(err.message, 'error');
+        btn.disabled = false;
+        btn.textContent = 'Assign complaint';
+      }
+    });
+  }
+
+  ['q', 'filter-status', 'filter-category', 'filter-ward'].forEach((id) => {
+    const el = document.getElementById(id);
+    el.addEventListener('input', renderRegister);
+    el.addEventListener('change', renderRegister);
+  });
+
+  document.getElementById('refresh-btn').addEventListener('click', () => {
+    load();
+    toast('Register refreshed.', 'info');
+  });
+
+  load();
+</script>
+</body>
+</html>

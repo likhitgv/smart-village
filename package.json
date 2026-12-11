@@ -1,0 +1,17 @@
+{
+  "name": "smart-village",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Smart Village: Digital Maintenance and Management System — HTML, CSS, JavaScript, PHP and MySQL.",
+  "scripts": {
+    "build": "bash scripts/check.sh --lint",
+    "typecheck": "bash scripts/check.sh --lint",
+    "check": "bash scripts/check.sh",
+    "dev": "bash scripts/start-server.sh 4000",
+    "start": "bash scripts/start-server.sh 4000",
+    "db:init": "bash scripts/db-init.sh",
+    "db:migrate": "bash scripts/php.sh scripts/migrate.php",
+    "db:seed": "bash scripts/php.sh scripts/seed.php",
+    "test": "bash scripts/test-api.sh"
+  }
+}
