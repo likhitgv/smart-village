@@ -45,7 +45,7 @@ if ($teamId > 0) {
     if (!$team) {
         fail('Select a valid maintenance team.', 422);
     }
-    $lead = $db->prepare('SELECT id FROM users WHERE team_name = ? AND role = "team" LIMIT 1');
+    $lead = $db->prepare("SELECT id FROM users WHERE team_name = ? AND role = 'team' LIMIT 1");
     $lead->execute([$team['name']]);
     $leadRow = $lead->fetch();
     $assigneeId = $leadRow ? (int) $leadRow['id'] : null;

@@ -45,10 +45,10 @@ if (is_post()) {
     $code  = ticket_code($db);
 
     $stmt = $db->prepare(
-        'INSERT INTO complaints
+        "INSERT INTO complaints
             (ticket_code, user_id, category, title, description, location_text, ward,
              latitude, longitude, photo_path, status, priority, sla_due_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "submitted", ?, ?)'
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitted', ?, ?)"
     );
     $priority = 'medium';
     $sla = date('Y-m-d H:i:s', time() + 3600 * (int) $GLOBALS['config']['app']['sla_hours']);
@@ -67,11 +67,11 @@ if (is_post()) {
         $sla,
     ]);
 
-    $complaintId = (int) $db->lastInsertId();
+    $complaintId = db_last_insert_id($db, 'complaints');
 
     $upd = $db->prepare(
-        'INSERT INTO complaint_updates (complaint_id, user_id, status, note)
-         VALUES (?, ?, "submitted", ?)'
+        "INSERT INTO complaint_updates (complaint_id, user_id, status, note)
+         VALUES (?, ?, 'submitted', ?)"
     );
     $upd->execute([$complaintId, $user['id'], 'Complaint submitted by ' . $user['name']]);
 
@@ -120,12 +120,19 @@ if ($ward !== '' && $ward !== 'all') {
     $params[] = $ward;
 }
 if ($q !== '') {
-    $sql .= ' AND (c.ticket_code LIKE ? OR c.title LIKE ? OR c.location_text LIKE ?)';
+    $sql .= ' AND (LOWER(c.ticket_code) LIKE LOWER(?) OR LOWER(c.title) LIKE LOWER(?) OR LOWER(c.location_text) LIKE LOWER(?))';
     $like = '%' . $q . '%';
     array_push($params, $like, $like, $like);
 }
 
-$sql .= ' ORDER BY FIELD(c.status, "submitted","assigned","in_progress","rejected","resolved"), c.created_at DESC';
+$sql .= " ORDER BY CASE c.status
+            WHEN 'submitted' THEN 1
+            WHEN 'assigned' THEN 2
+            WHEN 'in_progress' THEN 3
+            WHEN 'rejected' THEN 4
+            WHEN 'resolved' THEN 5
+            ELSE 6
+          END, c.created_at DESC";
 
 $stmt = $db->prepare($sql);
 $stmt->execute($params);

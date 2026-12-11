@@ -20,17 +20,25 @@ $byWard = $db->query(
     'SELECT ward, COUNT(*) AS n FROM complaints GROUP BY ward ORDER BY ward'
 )->fetchAll();
 
-$monthly = $db->query(
-    "SELECT DATE_FORMAT(created_at, '%Y-%m') AS month, COUNT(*) AS opened
-     FROM complaints WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 5 MONTH)
-     GROUP BY month ORDER BY month"
-)->fetchAll();
+$isPg = db_driver() === 'pgsql';
 
-$resolvedMonthly = $db->query(
-    "SELECT DATE_FORMAT(resolved_at, '%Y-%m') AS month, COUNT(*) AS resolved
-     FROM complaints WHERE resolved_at >= DATE_SUB(CURDATE(), INTERVAL 5 MONTH)
-     GROUP BY month ORDER BY month"
-)->fetchAll();
+$monthlySql = $isPg
+    ? "SELECT TO_CHAR(created_at, 'YYYY-MM') AS month, COUNT(*) AS opened
+       FROM complaints WHERE created_at >= CURRENT_DATE - INTERVAL '5 months'
+       GROUP BY month ORDER BY month"
+    : "SELECT DATE_FORMAT(created_at, '%Y-%m') AS month, COUNT(*) AS opened
+       FROM complaints WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 5 MONTH)
+       GROUP BY month ORDER BY month";
+$monthly = $db->query($monthlySql)->fetchAll();
+
+$resolvedMonthlySql = $isPg
+    ? "SELECT TO_CHAR(resolved_at, 'YYYY-MM') AS month, COUNT(*) AS resolved
+       FROM complaints WHERE resolved_at >= CURRENT_DATE - INTERVAL '5 months'
+       GROUP BY month ORDER BY month"
+    : "SELECT DATE_FORMAT(resolved_at, '%Y-%m') AS month, COUNT(*) AS resolved
+       FROM complaints WHERE resolved_at >= DATE_SUB(CURDATE(), INTERVAL 5 MONTH)
+       GROUP BY month ORDER BY month";
+$resolvedMonthly = $db->query($resolvedMonthlySql)->fetchAll();
 
 $resolvedCount = $counts['resolved'] ?? 0;
 $totalCount    = array_sum($counts);
@@ -45,10 +53,10 @@ $slaBreached = (int) $db->query(
      WHERE status = 'resolved' AND resolved_at > sla_due_at"
 )->fetchColumn();
 
-$avgHours = $db->query(
-    "SELECT AVG(TIMESTAMPDIFF(MINUTE, created_at, resolved_at)) FROM complaints
-     WHERE resolved_at IS NOT NULL"
-)->fetchColumn();
+$avgSql = $isPg
+    ? 'SELECT AVG(EXTRACT(EPOCH FROM (resolved_at - created_at)) / 60.0) FROM complaints WHERE resolved_at IS NOT NULL'
+    : 'SELECT AVG(TIMESTAMPDIFF(MINUTE, created_at, resolved_at)) FROM complaints WHERE resolved_at IS NOT NULL';
+$avgHours = $db->query($avgSql)->fetchColumn();
 $avgHours = $avgHours !== null ? round(((float) $avgHours) / 60, 1) : 0;
 
 $rating = $db->query('SELECT AVG(rating) AS avg_rating, COUNT(*) AS n FROM feedback')->fetch();
@@ -56,13 +64,14 @@ $feedbackCount = (int) $rating['n'];
 $avgRating = $rating['avg_rating'] !== null ? round((float) $rating['avg_rating'], 1) : 0;
 
 $teams = $db->query(
-    'SELECT t.id, t.name, t.speciality, t.lead_name, t.phone,
+    "SELECT t.id, t.name, t.speciality, t.lead_name, t.phone,
             COUNT(c.id) AS assigned,
-            SUM(c.status = "resolved") AS resolved
+            SUM(CASE WHEN c.status = 'resolved' THEN 1 ELSE 0 END) AS resolved
      FROM teams t
      LEFT JOIN complaints c ON c.assigned_team_id = t.id
      WHERE t.active = 1
-     GROUP BY t.id ORDER BY t.name'
+     GROUP BY t.id, t.name, t.speciality, t.lead_name, t.phone
+     ORDER BY t.name"
 )->fetchAll();
 
 ok([

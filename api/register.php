@@ -44,13 +44,13 @@ if ($check->fetch()) {
 }
 
 $stmt = $db->prepare(
-    'INSERT INTO users (name, email, phone, password_hash, role, ward)
-     VALUES (?, ?, ?, ?, "villager", ?)'
+    "INSERT INTO users (name, email, phone, password_hash, role, ward)
+     VALUES (?, ?, ?, ?, 'villager', ?)"
 );
 $stmt->execute([$name, $email, $phone, password_hash($pass, PASSWORD_DEFAULT), $ward ?: null]);
 
 $_SESSION['user'] = [
-    'id'        => (int) $db->lastInsertId(),
+    'id'        => db_last_insert_id($db, 'users'),
     'name'      => $name,
     'email'     => $email,
     'phone'     => $phone,

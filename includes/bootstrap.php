@@ -20,35 +20,11 @@ date_default_timezone_set('Asia/Kolkata');
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_set_cookie_params([
-        'lifetime' => 0,
-        'path'     => '/',
-        'httponly' => true,
-        'samesite' => 'Lax',
-    ]);
-    session_start();
-}
-
 require_once __DIR__ . '/helpers.php';
+require_once __DIR__ . '/db_compat.php';
 
 try {
-    $db = new PDO(
-        sprintf(
-            'mysql:host=%s;port=%s;dbname=%s;charset=%s',
-            $config['db']['host'],
-            $config['db']['port'],
-            $config['db']['name'],
-            $config['db']['charset']
-        ),
-        $config['db']['user'],
-        $config['db']['pass'],
-        [
-            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES   => false,
-        ]
-    );
+    $db = db_connect($config);
 } catch (PDOException $e) {
     log_error('DB connection failed: ' . $e->getMessage());
     json_response([
@@ -58,3 +34,16 @@ try {
 }
 
 $GLOBALS['db'] = $db;
+
+if (session_status() === PHP_SESSION_NONE) {
+    if (db_driver() === 'pgsql' || getenv('VERCEL')) {
+        session_set_save_handler(new DbSessionHandler($db), true);
+    }
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path'     => '/',
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+    session_start();
+}

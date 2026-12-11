@@ -24,6 +24,9 @@ function log_error(string $message): void
 {
     $line = sprintf("[%s] %s\n", date('c'), $message);
     @file_put_contents(__DIR__ . '/../storage/logs/app.log', $line, FILE_APPEND);
+    if (getenv('VERCEL')) {
+        error_log($message);
+    }
 }
 
 function method(): string
@@ -131,12 +134,25 @@ function save_uploaded_image(string $field, string $prefix): ?string
         fail('Only JPG, PNG or WEBP photos are accepted.', 400);
     }
 
+    $name = sprintf('%s-%s.%s', $prefix, bin2hex(random_bytes(8)), $allowed[$info[2]]);
+
+    if (db_driver() === 'pgsql' || getenv('VERCEL')) {
+        $bytes = @file_get_contents($file['tmp_name']);
+        if ($bytes === false) {
+            fail('The photo could not be read. Please try again.', 500);
+        }
+        $stmt = $GLOBALS['db']->prepare(
+            'INSERT INTO uploaded_files (name, mime_type, data_base64) VALUES (?, ?, ?)'
+        );
+        $stmt->execute([$name, image_type_to_mime_type($info[2]), base64_encode($bytes)]);
+        return 'api/photo.php?name=' . $name;
+    }
+
     $dir = $GLOBALS['config']['app']['upload_dir'];
     if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
         fail('Photo storage is unavailable. Please contact the panchayat office.', 500);
     }
 
-    $name = sprintf('%s-%s.%s', $prefix, bin2hex(random_bytes(8)), $allowed[$info[2]]);
     if (!move_uploaded_file($file['tmp_name'], $dir . '/' . $name)) {
         fail('The photo could not be saved. Please try again.', 500);
     }
