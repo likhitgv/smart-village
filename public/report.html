@@ -18,7 +18,9 @@
       team can find it on the first visit.
     </p>
 
-    <div class="card" style="margin-top:1.5rem">
+    <div id="auth-guard" class="card empty" style="margin-top:1.5rem">Checking your session…</div>
+
+    <div class="card" id="report-card" style="margin-top:1.5rem" hidden>
       <form id="report-form" novalidate>
         <fieldset style="border:0;padding:0;margin:0 0 1.25rem">
           <legend class="field__label" style="margin-bottom:.5rem">What kind of problem is it?</legend>
@@ -92,122 +94,138 @@
 <footer data-site-footer></footer>
 
 <script type="module">
-  import { api, esc, initTheme, renderChrome, toast } from '/js/core.js';
+  import { api, esc, initTheme, renderChrome, requireAuth, toast } from '/js/core.js';
 
   initTheme();
-  const session = await (async () => {
-    const { getSession } = await import('/js/core.js');
-    return getSession();
-  })();
   renderChrome('report');
 
-  const CATEGORIES = [
-    { key: 'roads', label: 'Damaged road', hint: 'Potholes, broken surface, street' },
-    { key: 'water', label: 'Water leakage / supply', hint: 'Pipe leak, dry tap, handpump' },
-    { key: 'drainage', label: 'Drainage problem', hint: 'Blocked drain, waterlogging' },
-    { key: 'garbage', label: 'Garbage collection', hint: 'Missed pickup, dumping' },
-    { key: 'streetlight', label: 'Streetlight', hint: 'Dark street, damaged pole' },
-    { key: 'other', label: 'Other problem', hint: 'Anything else' },
-  ];
+  const guardEl = document.getElementById('auth-guard');
+  const cardEl = document.getElementById('report-card');
 
-  const grid = document.getElementById('category-grid');
-  grid.innerHTML = CATEGORIES.map((c) => `
-    <label class="option" data-option="${c.key}">
-      <input type="radio" name="category" value="${c.key}">
-      <span>
-        <span style="display:block;font-weight:600">${esc(c.label)}</span>
-        <span class="muted" style="font-size:.8rem">${esc(c.hint)}</span>
-      </span>
-    </label>`).join('');
-
-  const preset = new URLSearchParams(location.search).get('category');
-  if (preset && CATEGORIES.some((c) => c.key === preset)) {
-    const input = grid.querySelector(`input[value="${preset}"]`);
-    input.checked = true;
-    input.closest('label').classList.add('is-checked');
-  }
-
-  grid.addEventListener('change', (event) => {
-    if (event.target.name !== 'category') return;
-    grid.querySelectorAll('label.option').forEach((l) => l.classList.remove('is-checked'));
-    event.target.closest('label').classList.add('is-checked');
-  });
-
-  if (session && session.ward) {
-    document.getElementById('ward').value = session.ward;
-  }
-
-  const geoBtn = document.getElementById('geo-btn');
-  const geoStatus = document.getElementById('geo-status');
-  geoBtn.addEventListener('click', () => {
-    if (!navigator.geolocation) {
-      geoStatus.textContent = 'This device does not support location.';
+  async function init() {
+    const session = await requireAuth();
+    if (!session) {
+      const next = encodeURIComponent(location.pathname + location.search);
+      guardEl.innerHTML = `
+        <strong>Sign in required</strong>
+        Please sign in first to report a complaint.
+        <div style="margin-top:1rem"><a class="btn btn--primary" href="/login.html?next=${next}">Sign in</a></div>`;
       return;
     }
-    geoBtn.disabled = true;
-    geoStatus.textContent = 'Finding your location…';
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        document.getElementById('latitude').value = position.coords.latitude.toFixed(6);
-        document.getElementById('longitude').value = position.coords.longitude.toFixed(6);
-        geoStatus.textContent = `Pinned at ${position.coords.latitude.toFixed(4)}, ${position.coords.longitude.toFixed(4)}`;
-        geoBtn.disabled = false;
-        geoBtn.textContent = '📍 Location saved';
-      },
-      () => {
-        geoStatus.textContent = 'Location permission denied — you can still add a landmark.';
-        geoBtn.disabled = false;
-      },
-      { timeout: 8000 }
-    );
-  });
 
-  const photoInput = document.getElementById('photo');
-  photoInput.addEventListener('change', () => {
-    const file = photoInput.files[0];
-    const preview = document.getElementById('photo-preview');
-    if (!file) {
-      preview.innerHTML = '';
-      return;
+    guardEl.hidden = true;
+    cardEl.hidden = false;
+
+    const CATEGORIES = [
+      { key: 'roads', label: 'Damaged road', hint: 'Potholes, broken surface, street' },
+      { key: 'water', label: 'Water leakage / supply', hint: 'Pipe leak, dry tap, handpump' },
+      { key: 'drainage', label: 'Drainage problem', hint: 'Blocked drain, waterlogging' },
+      { key: 'garbage', label: 'Garbage collection', hint: 'Missed pickup, dumping' },
+      { key: 'streetlight', label: 'Streetlight', hint: 'Dark street, damaged pole' },
+      { key: 'other', label: 'Other problem', hint: 'Anything else' },
+    ];
+
+    const grid = document.getElementById('category-grid');
+    grid.innerHTML = CATEGORIES.map((c) => `
+      <label class="option" data-option="${c.key}">
+        <input type="radio" name="category" value="${c.key}">
+        <span>
+          <span style="display:block;font-weight:600">${esc(c.label)}</span>
+          <span class="muted" style="font-size:.8rem">${esc(c.hint)}</span>
+        </span>
+      </label>`).join('');
+
+    const preset = new URLSearchParams(location.search).get('category');
+    if (preset && CATEGORIES.some((c) => c.key === preset)) {
+      const input = grid.querySelector(`input[value="${preset}"]`);
+      input.checked = true;
+      input.closest('label').classList.add('is-checked');
     }
-    if (file.size > 5 * 1024 * 1024) {
-      preview.innerHTML = '';
-      document.querySelector('[data-error="photo"]').textContent = 'That photo is larger than 5 MB. Please compress it.';
-      photoInput.value = '';
-      return;
+
+    grid.addEventListener('change', (event) => {
+      if (event.target.name !== 'category') return;
+      grid.querySelectorAll('label.option').forEach((l) => l.classList.remove('is-checked'));
+      event.target.closest('label').classList.add('is-checked');
+    });
+
+    if (session.ward) {
+      document.getElementById('ward').value = session.ward;
     }
-    document.querySelector('[data-error="photo"]').textContent = '';
-    const url = URL.createObjectURL(file);
-    preview.innerHTML = `<img class="photo-thumb" src="${url}" alt="Photo you selected">`;
-  });
 
-  const form = document.getElementById('report-form');
-  const button = document.getElementById('submit-btn');
-
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    form.querySelectorAll('.field__error').forEach((el) => (el.textContent = ''));
-
-    const data = new FormData(form);
-    button.disabled = true;
-    button.textContent = 'Submitting…';
-
-    try {
-      const response = await api('/api/complaints.php', { method: 'POST', formData: data });
-      toast(response.message);
-      window.location.href = `/my-complaints.html?new=${encodeURIComponent(response.ticket_code)}`;
-    } catch (err) {
-      if (err.fields) {
-        Object.entries(err.fields).forEach(([key, message]) => {
-          const slot = form.querySelector(`[data-error="${key}"]`);
-          if (slot) slot.textContent = message;
-        });
+    const geoBtn = document.getElementById('geo-btn');
+    const geoStatus = document.getElementById('geo-status');
+    geoBtn.addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        geoStatus.textContent = 'This device does not support location.';
+        return;
       }
-      toast(err.message, 'error');
-      button.disabled = false;
-      button.textContent = 'Submit complaint';
-    }
-  });
+      geoBtn.disabled = true;
+      geoStatus.textContent = 'Finding your location…';
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          document.getElementById('latitude').value = position.coords.latitude.toFixed(6);
+          document.getElementById('longitude').value = position.coords.longitude.toFixed(6);
+          geoStatus.textContent = `Pinned at ${position.coords.latitude.toFixed(4)}, ${position.coords.longitude.toFixed(4)}`;
+          geoBtn.disabled = false;
+          geoBtn.textContent = '📍 Location saved';
+        },
+        () => {
+          geoStatus.textContent = 'Location permission denied — you can still add a landmark.';
+          geoBtn.disabled = false;
+        },
+        { timeout: 8000 }
+      );
+    });
+
+    const photoInput = document.getElementById('photo');
+    photoInput.addEventListener('change', () => {
+      const file = photoInput.files[0];
+      const preview = document.getElementById('photo-preview');
+      if (!file) {
+        preview.innerHTML = '';
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        preview.innerHTML = '';
+        document.querySelector('[data-error="photo"]').textContent = 'That photo is larger than 5 MB. Please compress it.';
+        photoInput.value = '';
+        return;
+      }
+      document.querySelector('[data-error="photo"]').textContent = '';
+      const url = URL.createObjectURL(file);
+      preview.innerHTML = `<img class="photo-thumb" src="${url}" alt="Photo you selected">`;
+    });
+
+    const form = document.getElementById('report-form');
+    const button = document.getElementById('submit-btn');
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      form.querySelectorAll('.field__error').forEach((el) => (el.textContent = ''));
+
+      const data = new FormData(form);
+      button.disabled = true;
+      button.textContent = 'Submitting…';
+
+      try {
+        const response = await api('/api/complaints.php', { method: 'POST', formData: data });
+        toast(response.message);
+        window.location.href = `/my-complaints.html?new=${encodeURIComponent(response.ticket_code)}`;
+      } catch (err) {
+        if (err.fields) {
+          Object.entries(err.fields).forEach(([key, message]) => {
+            const slot = form.querySelector(`[data-error="${key}"]`);
+            if (slot) slot.textContent = message;
+          });
+        }
+        toast(err.message, 'error');
+        button.disabled = false;
+        button.textContent = 'Submit complaint';
+      }
+    });
+  }
+
+  init();
 </script>
 </body>
 </html>

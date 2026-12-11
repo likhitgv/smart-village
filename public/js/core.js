@@ -78,6 +78,38 @@ export async function signOut() {
   window.location.href = '/index.html';
 }
 
+/**
+ * Returns a safe same-origin path from `?next=...`, or `fallback`.
+ */
+export function safeNextUrl(fallback = '') {
+  const next = new URLSearchParams(window.location.search).get('next');
+  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) {
+    return fallback;
+  }
+  try {
+    const parsed = new URL(next, window.location.origin);
+    if (parsed.origin === window.location.origin) {
+      return parsed.pathname + parsed.search + parsed.hash;
+    }
+  } catch {
+    return fallback;
+  }
+  return fallback;
+}
+
+/**
+ * Ensures an active session exists; otherwise redirects to the sign-in page.
+ */
+export async function requireAuth() {
+  const user = await getSession();
+  if (!user) {
+    const next = encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.replace(`/login.html?next=${next}`);
+    return null;
+  }
+  return user;
+}
+
 /* ------------------------------------------------------------------ toast */
 export function toast(message, kind = 'success') {
   let host = document.querySelector('.toast-host');

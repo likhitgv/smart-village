@@ -17,6 +17,7 @@
       <p class="muted" style="font-size:.92rem">
         Villagers, panchayat staff and maintenance crews all sign in here.
       </p>
+      <div class="callout" id="auth-notice" style="margin-bottom:1rem" hidden></div>
 
       <form id="login-form" novalidate>
         <div class="field">
@@ -31,7 +32,7 @@
         </div>
         <button class="btn btn--primary btn--block" type="submit" id="submit-btn">Sign in</button>
         <p class="muted center" style="margin-top:1rem;font-size:.88rem">
-          New to Smart Village? <a href="/register.html">Create an account</a>
+          New to Smart Village? <a id="register-link" href="/register.html">Create an account</a>
         </p>
       </form>
 
@@ -49,10 +50,20 @@
 <footer data-site-footer></footer>
 
 <script type="module">
-  import { api, esc, initTheme, renderChrome, toast } from '/js/core.js';
+  import { api, initTheme, renderChrome, safeNextUrl, toast } from '/js/core.js';
 
   initTheme();
   renderChrome('login');
+
+  const nextUrl = safeNextUrl();
+  if (nextUrl) {
+    const notice = document.getElementById('auth-notice');
+    notice.textContent = nextUrl.startsWith('/report')
+      ? 'Please sign in first to report a complaint.'
+      : 'Please sign in to continue.';
+    notice.hidden = false;
+    document.getElementById('register-link').href = `/register.html?next=${encodeURIComponent(nextUrl)}`;
+  }
 
   const form = document.getElementById('login-form');
   const button = document.getElementById('submit-btn');
@@ -73,7 +84,7 @@
       });
       toast(data.message || 'Signed in.');
       const role = data.user.role;
-      window.location.href = role === 'panchayat' ? '/admin.html' : role === 'team' ? '/team.html' : '/my-complaints.html';
+      window.location.href = nextUrl || (role === 'panchayat' ? '/admin.html' : role === 'team' ? '/team.html' : '/my-complaints.html');
     } catch (err) {
       const field = err.fields?.email ? 'email' : 'password';
       form.querySelector(`[data-error="${field}"]`).textContent = err.message;

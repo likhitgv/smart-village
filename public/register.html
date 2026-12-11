@@ -59,7 +59,7 @@
         </div>
         <button class="btn btn--primary btn--block" type="submit" id="submit-btn">Create account</button>
         <p class="muted center" style="margin-top:1rem;font-size:.88rem">
-          Already registered? <a href="/login.html">Sign in</a>
+          Already registered? <a id="login-link" href="/login.html">Sign in</a>
         </p>
       </form>
     </div>
@@ -69,10 +69,15 @@
 <footer data-site-footer></footer>
 
 <script type="module">
-  import { api, initTheme, renderChrome, toast } from '/js/core.js';
+  import { api, initTheme, renderChrome, safeNextUrl, toast } from '/js/core.js';
 
   initTheme();
   renderChrome('register');
+
+  const nextUrl = safeNextUrl('/report.html');
+  if (nextUrl !== '/report.html') {
+    document.getElementById('login-link').href = `/login.html?next=${encodeURIComponent(nextUrl)}`;
+  }
 
   const form = document.getElementById('register-form');
   const button = document.getElementById('submit-btn');
@@ -95,7 +100,7 @@
     try {
       const data = await api('/api/register.php', { method: 'POST', body: payload });
       toast(data.message);
-      window.location.href = '/report.html';
+      window.location.href = nextUrl;
     } catch (err) {
       if (err.fields) {
         Object.entries(err.fields).forEach(([key, message]) => {
